@@ -45,3 +45,8 @@ The `LibraryError` discriminated union represents possible operation errors:
 - Discriminated unions represent book states and operation errors.
 - Immutable Maps are used to manage the library collection.
 - `Result` is used to represent successful operations or errors without relying on exceptions.
+
+## Core API Documentation
+
+For the Core namespace, available operations, function signatures,
+usage examples, and UI integration instructions, see [CORE_API.md](CORE_API.md).
