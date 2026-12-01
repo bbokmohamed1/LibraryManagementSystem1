@@ -96,3 +96,52 @@ let ``Sample library contains eight books and two borrowed books`` () =
         |> Seq.length
 
     Assert.Equal(2, borrowedCount)
+
+[<Theory>]
+[<InlineData(0)>]
+[<InlineData(1)>]
+[<InlineData(2)>]
+let ``Add book rejects null fields`` fieldIndex =
+    let title = if fieldIndex = 0 then null else "Title"
+    let author = if fieldIndex = 1 then null else "Author"
+    let genre = if fieldIndex = 2 then null else "Genre"
+
+    let expectedField =
+        match fieldIndex with
+        | 0 -> "Title"
+        | 1 -> "Author"
+        | _ -> "Genre"
+
+    match addBook title author genre empty with
+    | Error (EmptyField fieldName) ->
+        Assert.Equal(expectedField, fieldName)
+    | _ ->
+        Assert.Fail("Expected an EmptyField error")
+
+[<Fact>]
+let ``Add book to sample library creates ID nine`` () =
+    match addBook "New Book" "New Author" "Programming" sampleLibrary with
+    | Ok (updatedLibrary, book) ->
+        Assert.Equal(9, book.Id)
+        Assert.Equal(9, updatedLibrary.Count)
+        Assert.Equal(8, sampleLibrary.Count)
+    | Error _ ->
+        Assert.Fail("Expected successful book creation")
+
+[<Fact>]
+let ``Duplicate book titles are allowed`` () =
+    match addBook "Clean Code" "Another Author" "Programming" sampleLibrary with
+    | Ok (updatedLibrary, book) ->
+        Assert.Equal(9, book.Id)
+        Assert.Equal(9, updatedLibrary.Count)
+
+        let matchingTitles =
+            updatedLibrary
+            |> Map.toSeq
+            |> Seq.map snd
+            |> Seq.filter (fun existingBook -> existingBook.Title = "Clean Code")
+            |> Seq.length
+
+        Assert.Equal(2, matchingTitles)
+    | Error _ ->
+        Assert.Fail("Duplicate titles should be allowed")
