@@ -422,5 +422,21 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
+# .NET build outputs
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
+
+# User-specific files
+*.user
+*.suo
+
+# Test results
+TestResults/
+
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+
