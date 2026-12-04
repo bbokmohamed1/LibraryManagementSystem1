@@ -111,3 +111,64 @@ module Operations =
         ]
         |> List.map (fun book -> book.Id, book)
         |> Map.ofList
+
+    // ------------- A2 ---------------
+
+    /// Returns all books sorted by title.
+    let allBooks (library: Library) : Book list =
+        library
+        |> Map.values
+        |> Seq.toList
+        |> List.sortBy (fun book -> book.Title)
+
+    /// Checks whether a book title matches the search query.
+    let private matchesTitle (query: string) (book: Book) : bool =
+        String.IsNullOrEmpty query ||
+        book.Title.Contains(
+            query,
+            StringComparison.OrdinalIgnoreCase
+        )
+
+    /// Searches books by title.
+    /// Search is trimmed, case-insensitive and supports partial matches.
+    /// An empty query returns all books.
+    let searchByTitle (query: string) (library: Library) : Book list =
+        let normalizedQuery =
+            if isNull query then ""
+            else query.Trim()
+
+        allBooks library
+        |> List.filter (matchesTitle normalizedQuery)
+
+    /// Returns only available books.
+    let availableBooks (library: Library) : Book list =
+        allBooks library
+        |> List.filter (fun book ->
+            match book.Status with
+            | Available -> true
+            | Borrowed _ -> false
+        )
+
+    /// Returns only borrowed books.
+    let borrowedBooks (library: Library) : Book list =
+        allBooks library
+        |> List.filter (fun book ->
+            match book.Status with
+            | Borrowed _ -> true
+            | Available -> false
+        )
+
+    /// Returns a text label for the book status.
+    let statusLabel (book: Book) : string =
+        match book.Status with
+        | Available -> "Available"
+        | Borrowed borrowDate ->
+            sprintf "Borrowed on %s" (borrowDate.ToString("yyyy-MM-dd"))
+
+    /// Returns total, available and borrowed books counts.
+    let libraryStats (library: Library) : int * int * int =
+        let total = library.Count
+        let available = availableBooks library |> List.length
+        let borrowed = borrowedBooks library |> List.length
+
+        (total, available, borrowed)
