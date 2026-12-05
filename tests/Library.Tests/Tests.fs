@@ -145,3 +145,161 @@ let ``Duplicate book titles are allowed`` () =
         Assert.Equal(2, matchingTitles)
     | Error _ ->
         Assert.Fail("Duplicate titles should be allowed")
+
+// ------------ A2 ------------
+
+[<Fact>]
+let ``All books returns books sorted by title`` () =
+    let books = allBooks sampleLibrary
+
+    let titles = books |> List.map (fun book -> book.Title)
+
+    Assert.Equal(
+        ["Artificial Intelligence";
+         "Clean Code";
+         "Database System Concepts";
+         "Design Patterns";
+         "Introduction to Algorithms";
+         "Python Crash Course";
+         "The C Programming Language";
+         "The Pragmatic Programmer"],
+        titles
+    )
+
+[<Fact>]
+let ``Search by title finds exact title`` () =
+    let result = searchByTitle "Clean Code" sampleLibrary
+
+    Assert.Single(result) |> ignore
+    Assert.Equal("Clean Code", result.Head.Title)
+
+[<Fact>]
+let ``Search by title supports partial matches`` () =
+    let result = searchByTitle "Code" sampleLibrary
+
+    Assert.Single(result) |> ignore
+    Assert.Equal("Clean Code", result.Head.Title)
+
+[<Fact>]
+let ``Search by title is case insensitive`` () =
+    let result = searchByTitle "clean code" sampleLibrary
+
+    Assert.Single(result) |> ignore
+    Assert.Equal("Clean Code", result.Head.Title)
+
+[<Fact>]
+let ``Search by title trims surrounding spaces`` () =
+    let result = searchByTitle "  Clean Code  " sampleLibrary
+
+    Assert.Single(result) |> ignore
+    Assert.Equal("Clean Code", result.Head.Title)
+
+[<Fact>]
+let ``Search by title returns empty list when no match exists`` () =
+    let result = searchByTitle "Unknown Book" sampleLibrary
+
+    Assert.Empty(result)
+
+[<Fact>]
+let ``Empty search returns all books`` () =
+    let result = searchByTitle "" sampleLibrary
+
+    Assert.Equal(sampleLibrary.Count, result.Length)
+
+[<Fact>]
+let ``Null search returns all books`` () =
+    let result = searchByTitle null sampleLibrary
+
+    Assert.Equal(sampleLibrary.Count, result.Length)
+
+[<Fact>]
+let ``Search supports special characters`` () =
+    let library =
+        match addBook "C++ Primer" "Stanley Lippman" "Programming" empty with
+        | Ok (updatedLibrary, _) -> updatedLibrary
+        | Error _ -> failwith "Book should have been added"
+
+    let result = searchByTitle "C++" library
+
+    Assert.Single(result) |> ignore
+    Assert.Equal("C++ Primer", result.Head.Title)
+
+[<Fact>]
+let ``Available books returns only available books`` () =
+    let result = availableBooks sampleLibrary
+
+    Assert.Equal(6, result.Length)
+
+    Assert.All(result, fun book ->
+        Assert.Equal(Available, book.Status)
+    )
+
+[<Fact>]
+let ``Borrowed books returns only borrowed books`` () =
+    let result = borrowedBooks sampleLibrary
+
+    Assert.Equal(2, result.Length)
+
+    Assert.All(result, fun book ->
+        match book.Status with
+        | Borrowed _ -> ()
+        | Available -> Assert.Fail("Expected borrowed book")
+    )
+
+[<Fact>]
+let ``Status label returns Available`` () =
+    let book = Map.find 1 sampleLibrary
+
+    Assert.Equal("Available", statusLabel book)
+
+[<Fact>]
+let ``Status label returns Borrowed with date`` () =
+    let book = Map.find 3 sampleLibrary
+
+    Assert.Equal("Borrowed on 2026-11-20", statusLabel book)
+
+[<Fact>]
+let ``Available and borrowed lists update when book status changes`` () =
+    let book = Map.find 1 sampleLibrary
+
+    let borrowedLibrary =
+        Map.add 1 { book with Status = Borrowed(DateTime(2026, 12, 1)) } sampleLibrary
+
+    Assert.Equal(5, availableBooks borrowedLibrary |> List.length)
+    Assert.Equal(3, borrowedBooks borrowedLibrary |> List.length)
+
+    let borrowedBook = Map.find 1 borrowedLibrary
+
+    let returnedLibrary =
+        Map.add 1 { borrowedBook with Status = Available } borrowedLibrary
+
+    Assert.Equal(6, availableBooks returnedLibrary |> List.length)
+    Assert.Equal(2, borrowedBooks returnedLibrary |> List.length)
+
+[<Fact>]
+let ``Library stats returns correct counts`` () =
+    let total, available, borrowed = libraryStats sampleLibrary
+
+    Assert.Equal(8, total)
+    Assert.Equal(6, available)
+    Assert.Equal(2, borrowed)
+
+[<Fact>]
+let ``Library stats works with empty library`` () =
+    let total, available, borrowed = libraryStats empty
+
+    Assert.Equal(0, total)
+    Assert.Equal(0, available)
+    Assert.Equal(0, borrowed)
+
+[<Fact>]
+let ``Queries do not modify the original library`` () =
+    let originalCount = sampleLibrary.Count
+
+    allBooks sampleLibrary |> ignore
+    searchByTitle "Code" sampleLibrary |> ignore
+    availableBooks sampleLibrary |> ignore
+    borrowedBooks sampleLibrary |> ignore
+    libraryStats sampleLibrary |> ignore
+
+    Assert.Equal(originalCount, sampleLibrary.Count)
