@@ -154,7 +154,7 @@ let ``All books returns books sorted by title`` () =
 
     let titles = books |> List.map (fun book -> book.Title)
 
-    Assert.Equal(
+    Assert.Equal<string list>(
         ["Artificial Intelligence";
          "Clean Code";
          "Database System Concepts";
@@ -303,3 +303,122 @@ let ``Queries do not modify the original library`` () =
     libraryStats sampleLibrary |> ignore
 
     Assert.Equal(originalCount, sampleLibrary.Count)
+
+
+
+    // ------------ A3 ------------
+ 
+
+/// Helper: unwraps an Ok result or fails the test.
+let private okOrFail result =
+    match result with
+    | Ok value -> value
+    | Error error -> failwithf "Expected Ok but got Error %A" error
+
+// ---- T7: borrow an available book ----
+[<Fact>]
+let ``Borrow available book stores the borrow date`` () =
+    let date = DateTime(2026, 12, 1)
+    let library = borrowBook 1 date sampleLibrary |> okOrFail
+
+    match Map.find 1 library with
+    | { Status = Borrowed storedDate } -> Assert.Equal(date, storedDate)
+    | _ -> Assert.Fail("Book should be borrowed")
+
+[<Fact>]
+let ``Borrow changes only the borrowed book`` () =
+    let library = borrowBook 1 (DateTime(2026, 12, 1)) sampleLibrary |> okOrFail
+
+    for id in [ 2 .. 8 ] do
+        Assert.Equal(Map.find id sampleLibrary, Map.find id library)
+
+// ---- T8: borrow twice fails, date unchanged ----
+[<Fact>]
+let ``Borrow already borrowed book returns AlreadyBorrowed`` () =
+    // book 3 is already borrowed in the sample library
+    match borrowBook 3 (DateTime(2026, 12, 1)) sampleLibrary with
+    | Error (AlreadyBorrowed id) -> Assert.Equal(3, id)
+    | _ -> Assert.Fail("Expected AlreadyBorrowed")
+
+[<Fact>]
+let ``Second borrow never overwrites the first date`` () =
+    let firstDate = DateTime(2026, 12, 1)
+    let library = borrowBook 1 firstDate sampleLibrary |> okOrFail
+
+    match borrowBook 1 (DateTime(2026, 12, 5)) library with
+    | Error (AlreadyBorrowed _) ->
+        match Map.find 1 library with
+        | { Status = Borrowed date } -> Assert.Equal(firstDate, date)
+        | _ -> Assert.Fail("Book should still be borrowed")
+    | _ -> Assert.Fail("Expected AlreadyBorrowed")
+
+[<Fact>]
+let ``Borrow unknown book returns BookNotFound`` () =
+    match borrowBook 999 (DateTime(2026, 12, 1)) sampleLibrary with
+    | Error (BookNotFound id) -> Assert.Equal(999, id)
+    | _ -> Assert.Fail("Expected BookNotFound")
+
+// ---- T9: return a borrowed book ----
+[<Fact>]
+let ``Return borrowed book makes it Available`` () =
+    let library = returnBook 3 sampleLibrary |> okOrFail
+
+    Assert.Equal(Available, (Map.find 3 library).Status)
+
+// ---- T10: return a book that is not borrowed ----
+[<Fact>]
+let ``Return available book returns NotBorrowed`` () =
+    match returnBook 1 sampleLibrary with
+    | Error (NotBorrowed id) -> Assert.Equal(1, id)
+    | _ -> Assert.Fail("Expected NotBorrowed")
+
+[<Fact>]
+let ``Return unknown book returns BookNotFound`` () =
+    match returnBook 999 sampleLibrary with
+    | Error (BookNotFound id) -> Assert.Equal(999, id)
+    | _ -> Assert.Fail("Expected BookNotFound")
+
+// ---- T11: borrow, return, borrow again ----
+[<Fact>]
+let ``Borrow return borrow again succeeds`` () =
+    let secondDate = DateTime(2026, 12, 10)
+
+    let library =
+        sampleLibrary
+        |> borrowBook 1 (DateTime(2026, 12, 1)) |> okOrFail
+        |> returnBook 1 |> okOrFail
+        |> borrowBook 1 secondDate |> okOrFail
+
+    match Map.find 1 library with
+    | { Status = Borrowed date } -> Assert.Equal(secondDate, date)
+    | _ -> Assert.Fail("Book should be borrowed again")
+
+// ---- integrity ----
+[<Fact>]
+let ``Total book count never changes after borrow and return`` () =
+    let afterBorrow = borrowBook 1 (DateTime(2026, 12, 1)) sampleLibrary |> okOrFail
+    let afterReturn = returnBook 1 afterBorrow |> okOrFail
+
+    Assert.Equal(sampleLibrary.Count, afterBorrow.Count)
+    Assert.Equal(sampleLibrary.Count, afterReturn.Count)
+
+[<Fact>]
+let ``Library stats stay consistent after borrow`` () =
+    let library = borrowBook 1 (DateTime(2026, 12, 1)) sampleLibrary |> okOrFail
+    let total, available, borrowed = libraryStats library
+
+    Assert.Equal(8, total)
+    Assert.Equal(5, available)
+    Assert.Equal(3, borrowed)
+
+[<Fact>]
+let ``Original library is unchanged after successful and failed operations`` () =
+    let snapshot = sampleLibrary
+
+    borrowBook 1 (DateTime(2026, 12, 1)) sampleLibrary |> ignore // success
+    borrowBook 3 (DateTime(2026, 12, 1)) sampleLibrary |> ignore // AlreadyBorrowed
+    returnBook 1 sampleLibrary |> ignore                         // NotBorrowed
+    returnBook 999 sampleLibrary |> ignore                       // BookNotFound
+
+    Assert.Equal<Library>(snapshot, sampleLibrary)
+

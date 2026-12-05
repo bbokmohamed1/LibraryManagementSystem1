@@ -1,4 +1,4 @@
-
+﻿
 namespace Library.Core
 
 open System
@@ -175,3 +175,41 @@ module Operations =
             | Borrowed _ ->
                 (total + 1, available, borrowed + 1)
         ) (0, 0, 0)
+
+
+
+
+           // ------------- A3 ---------------
+    
+    /// Borrows an available book and stores the borrow date inside the Borrowed case.
+    /// Errors: BookNotFound if the id does not exist, AlreadyBorrowed if it is already borrowed.
+    /// On any Error the original library is untouched (nothing is modified in place).
+    let borrowBook (id: int) (date: DateTime) (library: Library)
+        : Result<Library, LibraryError> =
+
+        match Map.tryFind id library with
+        | None ->
+            Error (BookNotFound id)
+        | Some book ->
+            match book.Status with
+            | Borrowed _ ->
+                Error (AlreadyBorrowed id)
+            | Available ->
+                let updatedBook = { book with Status = Borrowed date }
+                Ok (Map.add id updatedBook library)
+
+    /// Returns a borrowed book; the borrow date is discarded (status becomes Available).
+    /// Errors: BookNotFound if the id does not exist, NotBorrowed if the book is already available.
+    let returnBook (id: int) (library: Library)
+        : Result<Library, LibraryError> =
+
+        match Map.tryFind id library with
+        | None ->
+            Error (BookNotFound id)
+        | Some book ->
+            match book.Status with
+            | Available ->
+                Error (NotBorrowed id)
+            | Borrowed _ ->
+                let updatedBook = { book with Status = Available }
+                Ok (Map.add id updatedBook library)
