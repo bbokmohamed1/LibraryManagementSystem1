@@ -165,10 +165,13 @@ module Operations =
         | Borrowed borrowDate ->
             sprintf "Borrowed on %s" (borrowDate.ToString("yyyy-MM-dd"))
 
-    /// Returns total, available and borrowed books counts.
+    /// Returns total, available and borrowed books counts in a single pass.
     let libraryStats (library: Library) : int * int * int =
-        let total = library.Count
-        let available = availableBooks library |> List.length
-        let borrowed = borrowedBooks library |> List.length
-
-        (total, available, borrowed)
+        library
+        |> Map.fold (fun (total, available, borrowed) _ book ->
+            match book.Status with
+            | Available ->
+                (total + 1, available + 1, borrowed)
+            | Borrowed _ ->
+                (total + 1, available, borrowed + 1)
+        ) (0, 0, 0)
